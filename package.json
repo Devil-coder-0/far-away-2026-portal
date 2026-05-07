@@ -1,0 +1,16 @@
+{
+  "name": "far-away-2026-portal",
+  "version": "1.0.0",
+  "description": "FAR AWAY 2026 Team Enrollment Portal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "body-parser": "^1.20.2",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "fs-extra": "^11.1.1",
+    "path": "^0.12.7"
+  }
+}

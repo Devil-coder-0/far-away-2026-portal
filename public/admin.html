@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | FAR AWAY 2026</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        select option {
+            color: black;
+            background: white;
+        }
+    </style>
+</head>
+<body class="p-6">
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div class="glass-card p-8 rounded-3xl w-full max-w-md">
+            <h2 class="text-3xl font-bold mb-6 text-center">Admin Login</h2>
+            <form id="loginForm" class="space-y-4">
+                <input type="text" id="username" placeholder="Username" class="w-full p-4 rounded-xl bg-white/5 border border-white/10 text-white outline-none focus:border-blue-500">
+                <input type="password" id="password" placeholder="Password" class="w-full p-4 rounded-xl bg-white/5 border border-white/10 text-white outline-none focus:border-blue-500">
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 p-4 rounded-xl font-bold transition">Login</button>
+            </form>
+            <p id="loginError" class="text-red-400 mt-4 text-center hidden">Invalid credentials!</p>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="dashboard" class="hidden max-w-7xl mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
+            <div>
+                <h1 class="text-4xl font-black">Admin <span class="text-blue-500">Dashboard</span></h1>
+                <p class="text-gray-400">Manage all FAR AWAY 2026 participant registrations</p>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="exportData()" class="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-xl font-bold flex items-center gap-2">
+                    <i class="fas fa-download"></i> Export JSON
+                </button>
+                <button onclick="logout()" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white px-6 py-3 rounded-xl font-bold transition">
+                    Logout
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 gap-6 mb-10">
+            <div class="glass-card p-6 rounded-2xl text-center">
+                <div class="text-gray-400 text-sm mb-1">Total Participants</div>
+                <div id="totalTeams" class="text-4xl font-bold">0</div>
+            </div>
+        </div>
+
+        <!-- Filter & Search -->
+        <div class="mb-6 flex flex-col md:flex-row gap-4">
+            <input type="text" id="searchInput" onkeyup="filterData()" placeholder="Search by name or email..." class="flex-1 p-4 rounded-xl bg-white/5 border border-white/10 text-white outline-none">
+            <select id="roleFilter" onchange="filterData()" class="p-4 rounded-xl bg-white/5 border border-white/10 text-white outline-none">
+                <option value="">All Roles</option>
+                <option value="Frontend">Frontend</option>
+                <option value="Backend">Backend</option>
+                <option value="AI/ML">AI/ML</option>
+                <option value="App">App</option>
+                <option value="UI/UX">UI/UX</option>
+                <option value="Cyber">Cybersecurity</option>
+            </select>
+        </div>
+
+        <!-- Submissions Table -->
+        <div class="glass-card rounded-2xl overflow-hidden overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-white/5 text-gray-400 uppercase text-xs font-bold">
+                    <tr>
+                        <th class="p-6">Reg ID</th>
+                        <th class="p-6">Participant</th>
+                        <th class="p-6">Department</th>
+                        <th class="p-6">Role & Skills</th>
+                        <th class="p-6">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Rows will be injected here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let submissions = [];
+
+        // Simple login logic
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const res = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('loginModal').classList.add('hidden');
+                document.getElementById('dashboard').classList.remove('hidden');
+                loadSubmissions();
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        });
+
+        async function loadSubmissions() {
+            try {
+                const res = await fetch('/api/submissions');
+                submissions = await res.json();
+                renderTable(submissions);
+                updateStats();
+            } catch (err) {
+                console.error("Error loading data", err);
+            }
+        }
+
+        function renderTable(data) {
+            const body = document.getElementById('tableBody');
+            body.innerHTML = data.map(sub => `
+                <tr class="border-t border-white/5 hover:bg-white/5 transition">
+                    <td class="p-6 font-mono text-blue-400">${sub.id}</td>
+                    <td class="p-6">
+                        <div class="font-bold text-lg">${sub.fullName || 'N/A'}</div>
+                        <div class="text-sm text-gray-400">${sub.email}</div>
+                        <div class="text-xs text-gray-500">${sub.phone}</div>
+                    </td>
+                    <td class="p-6">
+                        <div class="font-medium">${sub.department}</div>
+                        <div class="text-sm text-gray-500">Year ${sub.year}</div>
+                    </td>
+                    <td class="p-6">
+                        <span class="px-3 py-1 bg-blue-500/10 text-blue-400 rounded-full text-xs font-bold">${sub.role}</span>
+                        <div class="text-sm text-gray-400 mt-2 truncate max-w-xs">${sub.skills || ''}</div>
+                    </td>
+                    <td class="p-6">
+                        <div class="flex gap-2">
+                            <button onclick="deleteEntry('${sub.id}')" class="text-red-500 hover:text-red-400 transition p-2">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('totalTeams').textContent = submissions.length;
+
+            // Find most common role
+            if (submissions.length > 0) {
+                const roleCounts = {};
+                submissions.forEach(s => {
+                    roleCounts[s.role] = (roleCounts[s.role] || 0) + 1;
+                });
+                const mostCommon = Object.keys(roleCounts).reduce((a, b) => roleCounts[a] > roleCounts[b] ? a : b);
+                document.getElementById('avgSize').textContent = mostCommon;
+            } else {
+                document.getElementById('avgSize').textContent = 'N/A';
+            }
+
+            document.getElementById('lastSubmit').textContent = submissions.length ? new Date(submissions[submissions.length-1].submittedAt).toLocaleTimeString() : 'N/A';
+        }
+
+        function filterData() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const roleTerm = document.getElementById('roleFilter').value;
+
+            const filtered = submissions.filter(sub => {
+                const name = (sub.fullName || '').toLowerCase();
+                const email = (sub.email || '').toLowerCase();
+                const matchesSearch = name.includes(searchTerm) || email.includes(searchTerm);
+                const matchesRole = !roleTerm || sub.role === roleTerm;
+                return matchesSearch && matchesRole;
+            });
+            renderTable(filtered);
+        }
+
+        async function deleteEntry(id) {
+            if (!confirm('Are you sure you want to delete this entry?')) return;
+            await fetch(`/api/submissions/${id}`, { method: 'DELETE' });
+            loadSubmissions();
+        }
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(submissions, null, 2));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "far-away-2026-registrations.json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function logout() {
+            location.reload();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "registrations": {
+      "$registration_id": {
+        ".write": "true",
+        ".read": "false"
+      }
+    }
+  }
+}
